@@ -210,3 +210,6 @@ function neededText(m) {
   if (need > 100) return `<br><b>Target out of reach. Best possible: ${(earned + left).toFixed(1)}%</b>`;
   return `<br><b>Need ${need.toFixed(1)}% on the remaining ${left}%</b>`;
 }
+
+// ----- Offline support for the installed app -----
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');

@@ -63,3 +63,10 @@ dialog{width:min(92vw,420px);border:1px solid var(--line);border-radius:6px;padd
 .grid>.card,.routine>.card{display:flex;flex-direction:column}
 .grid>.card>div+form:last-child{margin-top:auto;padding-top:12px}
 .routine>.card>[data-plan],#habitGrid>.card>[data-add]{margin-top:auto;align-self:flex-start}
+
+/* backup buttons */
+.backup{display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-top:1px solid var(--line);margin-top:24px;padding-top:16px}
+.backup p{width:100%;margin:0}
+.backup .pick{display:inline-block;cursor:pointer;font-size:14px;color:var(--teal);border:1px solid var(--line);border-radius:3px;padding:9px 14px}
+.backup .pick input{position:absolute;opacity:0;width:1px;height:1px}
+.backup .pick:focus-within{outline:2px solid var(--gold)}
