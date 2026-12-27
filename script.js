@@ -1,4 +1,4 @@
-const NAMES=['targets','meals','workouts','body','plan','modules','tasks','classes','habits','ticks','txns','budgets','goals','vision','routine','saved'];
+const NAMES=['targets','meals','workouts','body','plan','modules','tasks','classes','habits','ticks','txns','budgets','goals','vision','routine','saved','daily','lifts'];
 const S=Object.fromEntries(NAMES.map(n=>[n,new Map])),ready={},edit={},chains={};
 let db=null,uid=null,mode='loading';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -69,6 +69,7 @@ function render(){
  $('#hClass').innerHTML=tc.length?tc.map(c=>row(`${esc(c.time)} · ${esc(modName(c.module))}`,esc(c.venue))).join(''):empty('No classes today.');
  const ml=list('meals').filter(x=>x.date===day);
  $('#meals').innerHTML=ml.length?ml.map(m=>row(esc(m.food),`${esc(m.meal)} · ${num(m.kcal)} kcal · P ${num(m.p)} C ${num(m.c)} F ${num(m.f)}`,acts('meals',m.id))).join(''):empty('Nothing logged for this day. New meals save to the day shown above.');
+ renderExtras(day);
  const usual=list('saved').sort((a,b)=>a.food.localeCompare(b.food));
  $('#usual').innerHTML=usual.length?'<p class="small mute">Usual meals: tap to add to this day</p><div class="chips">'+usual.map(u=>`<span class="chip"><button type="button" data-usual="${esc(u.id)}">+ ${esc(u.food)} · ${num(u.kcal)} kcal</button><button type="button" data-del="saved" data-id="${esc(u.id)}" aria-label="Remove ${esc(u.food)} from usual meals">×</button></span>`).join('')+'</div>':'';
  const wk=list('workouts').sort((a,b)=>b.date.localeCompare(a.date));
@@ -110,7 +111,7 @@ const themeLabel=()=>$('#theme').textContent=isDark()?'☀ Light mode':'☾ Dark
 try{const t=localStorage.getItem('theme');if(t)document.documentElement.dataset.theme=t}catch{}
 $('#theme').onclick=()=>{const t=isDark()?'light':'dark';document.documentElement.dataset.theme=t;try{localStorage.setItem('theme',t)}catch{}themeLabel()};
 new MutationObserver(themeLabel).observe(document.documentElement,{attributeFilter:['data-theme']});themeLabel();
-const dates=()=>{['#w3','#b1','#x4'].forEach(s=>{if(!$(s).value)$(s).value=today()})};
+const dates=()=>{['#w3','#b1','#x4','#l2'].forEach(s=>{if(!$(s).value)$(s).value=today()})};
 $('#day').value=today();$('#month').value=today().slice(0,7);dates();
 $('#day').onchange=$('#month').onchange=render;
 function reset(f){delete edit[f.dataset.f];f.reset();dates();if(f.dataset.f==='habits')$('#habitBox').close();if(f.dataset.f==='routine')$('#routineBox').close()}
@@ -218,3 +219,52 @@ function neededText(m) {
 
 // ----- Offline support for the installed app -----
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); // not available when opened as a file
+
+// ----- Water, sleep and strength -----
+function weekBars(key, goal) {
+  return '<div class="minibars">' + [6,5,4,3,2,1,0].map(i => {
+    const d = iso(ago(i)), v = num(S.daily.get(d)?.[key]);
+    const day = new Date(d + 'T12:00').toLocaleDateString('en-ZA', { weekday: 'narrow' });
+    return `<div><span>${v || ''}</span><i style="height:${Math.min(v / goal, 1) * 60}px"></i><span class="mute">${day}</span></div>`;
+  }).join('') + '</div>';
+}
+
+function renderExtras(day) {
+  const t = S.targets.get('main') || {}, water = num(t.water) || 8, sleep = num(t.sleep) || 8;
+  $('#waterNow').textContent = `${num(S.daily.get(day)?.water)} / ${water}`;
+  $('#waterWeek').innerHTML = weekBars('water', water);
+  if (document.activeElement !== $('#sleep')) $('#sleep').value = S.daily.get(day)?.sleep ?? '';
+  $('#sleepWeek').innerHTML = weekBars('sleep', sleep) + `<p class="small mute">Last 7 days. Goal: ${sleep} hours.</p>`;
+  renderLifts();
+}
+
+function renderLifts() {
+  const lifts = list('lifts').sort((a, b) => a.date.localeCompare(b.date));
+  const key = l => l.exercise.trim().toLowerCase();
+  const names = [...new Map(lifts.map(l => [key(l), l.exercise.trim()])).entries()];
+  const pick = $('#liftPick');
+  const chosen = names.some(([k]) => k === pick.value) ? pick.value : (lifts.length ? key(lifts.at(-1)) : '');
+  pick.innerHTML = names.map(([k, n]) => `<option value="${esc(k)}">${esc(n)}</option>`).join('');
+  pick.value = chosen;
+  $('#exercises').innerHTML = names.map(([, n]) => `<option value="${esc(n)}">`).join('');
+  const mine = lifts.filter(l => key(l) === chosen);
+  if (!mine.length) { $('#liftChart').innerHTML = empty('Log a lift to see your progress.'); return; }
+  const best = {};  // heaviest weight on each date
+  mine.forEach(l => best[l.date] = Math.max(best[l.date] || 0, num(l.kg)));
+  const points = Object.values(best).map(kg => ({ kg }));
+  const change = points.at(-1).kg - points[0].kg;
+  $('#liftChart').innerHTML = `<p><b>Best: ${Math.max(...points.map(p => p.kg))} kg</b> <span class="mute">· ${change >= 0 ? '+' : ''}${change} kg since you started</span></p>`
+    + lineChart(points)
+    + mine.slice(-5).reverse().map(l => row(`${num(l.kg)} kg${num(l.sets) && num(l.reps) ? ` · ${num(l.sets)} x ${num(l.reps)}` : ''}`, nice(l.date), acts('lifts', l.id))).join('');
+}
+
+function setDaily(patch) {
+  const day = $('#day').value || today();
+  write('daily', day, { ...S.daily.get(day), ...patch });
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-water]');
+  if (b) setDaily({ water: Math.max(0, num(S.daily.get($('#day').value || today())?.water) + Number(b.dataset.water)) });
+});
+$('#sleep').addEventListener('change', e => setDaily({ sleep: e.target.value }));
+$('#liftPick').addEventListener('change', renderLifts);
