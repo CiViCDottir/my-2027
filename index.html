@@ -71,6 +71,11 @@
 <p class="small mute" id="boardHelp" hidden>Drag to move. Pull the corner to resize. Tap × to remove. Tap Done when you are happy.</p>
 <div id="board"></div>
 </section>
+<footer class="backup">
+  <button type="button" id="exportBtn">Export backup</button>
+  <label class="pick">Import backup<input type="file" id="importFile" accept=".json,application/json"></label>
+  <p class="small mute" id="backupNote"></p>
+</footer>
 </div>
 <div id="msg" hidden role="status"></div>
 <script src="script.js"></script>

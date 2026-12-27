@@ -160,3 +160,39 @@ let filled=false;function fillTargets(){const t=S.targets.get('main');if(!t||fil
 // Entries are stored in this browser's localStorage
 try{const saved=JSON.parse(localStorage.getItem('my2027')||'{}');NAMES.forEach(n=>S[n]=new Map(saved[n]||[]))}catch{}
 mode='local';$('#status').textContent='Saved in this browser';fillTargets();render();
+
+// ----- Backup: export and import -----
+function backupNote() {
+  const last = localStorage.getItem('my2027-backup');
+  $('#backupNote').textContent = last ? `Last backup: ${nice(last)}` : 'No backup yet.';
+}
+
+$('#exportBtn').onclick = () => {
+  const data = Object.fromEntries(NAMES.map(n => [n, [...S[n]]]));
+  const file = new Blob([JSON.stringify({ app: 'my2027', data })], { type: 'application/json' });
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(file);
+  link.download = `my-2027-backup-${today()}.json`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+  localStorage.setItem('my2027-backup', today());
+  backupNote();
+};
+
+$('#importFile').onchange = async e => {
+  const file = e.target.files[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const { app, data } = JSON.parse(await file.text());
+    if (app !== 'my2027') throw new Error('Not a backup');
+    const next = NAMES.map(n => [n, new Map(data[n] || [])]);
+    if (!confirm('Replace everything here with this backup?')) return;
+    localStorage.setItem('my2027', JSON.stringify(Object.fromEntries(next.map(([n, m]) => [n, [...m]]))));
+    location.reload();
+  } catch {
+    toast('Could not import that file. Choose a My 2027 backup.');
+  }
+};
+
+backupNote();
