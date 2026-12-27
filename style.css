@@ -57,3 +57,9 @@ dialog{width:min(92vw,420px);border:1px solid var(--line);border-radius:6px;padd
 .editing .grip{display:grid;place-content:center;right:-2px;bottom:-2px;width:30px;height:30px;background:var(--teal);color:var(--on);cursor:nwse-resize;border-radius:4px 0 0 0;font-size:15px}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;text-align:center;margin-bottom:12px}
 .routine{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));margin-bottom:16px;align-items:start}.routine h3{color:var(--plum);margin-bottom:8px}.card.now{border:2px solid var(--teal)}.acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;align-items:center}.acts button{padding:4px 10px;font-size:12px}
+
+/* equal-height blocks in every row */
+.grid,.routine{align-items:stretch}
+.grid>.card,.routine>.card{display:flex;flex-direction:column}
+.grid>.card>div+form:last-child{margin-top:auto;padding-top:12px}
+.routine>.card>[data-plan],#habitGrid>.card>[data-add]{margin-top:auto;align-self:flex-start}
