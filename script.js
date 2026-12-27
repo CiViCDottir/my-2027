@@ -1,4 +1,4 @@
-const NAMES=['targets','meals','workouts','body','plan','modules','tasks','classes','habits','ticks','txns','budgets','goals','vision','routine'];
+const NAMES=['targets','meals','workouts','body','plan','modules','tasks','classes','habits','ticks','txns','budgets','goals','vision','routine','saved'];
 const S=Object.fromEntries(NAMES.map(n=>[n,new Map])),ready={},edit={},chains={};
 let db=null,uid=null,mode='loading';
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
@@ -69,6 +69,8 @@ function render(){
  $('#hClass').innerHTML=tc.length?tc.map(c=>row(`${esc(c.time)} · ${esc(modName(c.module))}`,esc(c.venue))).join(''):empty('No classes today.');
  const ml=list('meals').filter(x=>x.date===day);
  $('#meals').innerHTML=ml.length?ml.map(m=>row(esc(m.food),`${esc(m.meal)} · ${num(m.kcal)} kcal · P ${num(m.p)} C ${num(m.c)} F ${num(m.f)}`,acts('meals',m.id))).join(''):empty('Nothing logged for this day. New meals save to the day shown above.');
+ const usual=list('saved').sort((a,b)=>a.food.localeCompare(b.food));
+ $('#usual').innerHTML=usual.length?'<p class="small mute">Usual meals: tap to add to this day</p><div class="chips">'+usual.map(u=>`<span class="chip"><button type="button" data-usual="${esc(u.id)}">+ ${esc(u.food)} · ${num(u.kcal)} kcal</button><button type="button" data-del="saved" data-id="${esc(u.id)}" aria-label="Remove ${esc(u.food)} from usual meals">×</button></span>`).join('')+'</div>':'';
  const wk=list('workouts').sort((a,b)=>b.date.localeCompare(a.date));
  $('#workouts').innerHTML=wk.length?wk.slice(0,6).map(w=>row(esc(w.name),`${nice(w.date)} · ${esc(w.type)} · ${num(w.mins)} min · ${num(w.burn)} kcal<br>${esc(w.notes).replace(/\n/g,'<br>')}`,acts('workouts',w.id))).join(''):empty('Your latest six workouts show here.');
  const last=[6,5,4,3,2,1,0].map(i=>{const d=iso(ago(i));return{d,k:list('meals').filter(m=>m.date===d).reduce((a,m)=>a+num(m.kcal),0)}}),goal=num(S.targets.get('main')?.kcal),mx=Math.max(goal,...last.map(x=>x.k),1)*1.15;
@@ -138,6 +140,8 @@ $('#habitBox').addEventListener('cancel',e=>{e.preventDefault();reset($('form[da
 document.addEventListener('submit',async e=>{e.preventDefault();const f=e.target,n=f.dataset.f,v=Object.fromEntries(new FormData(f));let id=edit[n]||newId();
  if(n==='targets'){if(write(n,'main',v))toast('Targets saved');return}
  if(n==='meals')v.date=edit[n]?S.meals.get(id)?.date||$('#day').value:$('#day').value||today();
+ if(n==='meals'){const keep=v.keep;delete v.keep;
+  if(keep){const {date,...meal}=v,old=list('saved').find(u=>u.food.trim().toLowerCase()===meal.food.trim().toLowerCase());write('saved',old?.id||newId(),meal)}}
  if(n==='body')id=edit[n]||v.date;
  if(n==='budgets'&&!edit[n])id=list(n).find(b=>b.cat.toLowerCase()===v.cat.toLowerCase())?.id||id;
  if(n==='vision'){const file=$('#pic').files[0];if(!file&&!v.text.trim())return toast('Add a picture or some words first.');
@@ -150,6 +154,7 @@ document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)r
  if(b.dataset.add!==undefined){delete edit.habits;$('form[data-f=habits]').reset();openHabit(b.dataset.add)}
  if(b.dataset.plan!==undefined){delete edit.routine;$('form[data-f=routine]').reset();openRoutine(b.dataset.plan)}
  if(b.dataset.log){const r=S.routine.get(b.dataset.log),d=b.dataset.d;if(r&&write('workouts',`r-${b.dataset.log}-${d}`,{name:r.name,type:r.type,date:d,mins:r.mins,burn:'',notes:r.notes}))toast('Added to your workout log. Tap Edit there to add calories burned.')}
+ if(b.dataset.usual){const u=S.saved.get(b.dataset.usual);if(u&&write('meals',newId(),{...u,date:$('#day').value||today()}))toast(`${u.food} added`)}
  if(b.dataset.tick){const d=b.dataset.d,h=b.dataset.tick,cur={...(S.ticks.get(d)?.done||{})};cur[h]=!cur[h];write('ticks',d,{done:cur})}
  if(b.dataset.edit){const n=b.dataset.edit,f=$(`form[data-f="${n}"]`),v=S[n].get(b.dataset.id);if(!v)return;edit[n]=b.dataset.id;for(const el of f.elements)if(el.name&&el.name in v)el.value=v[el.name];n==='habits'?openHabit():n==='routine'?openRoutine():f.scrollIntoView({block:'center'});toast('Editing. Change what you need, then save.')}
  if(b.dataset.del){if(b.dataset.sure){const n=b.dataset.del,id=b.dataset.id;if(write(n,id,null)){if(edit[n]===id)reset($(`form[data-f="${n}"]`));}}
@@ -212,4 +217,4 @@ function neededText(m) {
 }
 
 // ----- Offline support for the installed app -----
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {}); // not available when opened as a file
