@@ -70,3 +70,9 @@ dialog{width:min(92vw,420px);border:1px solid var(--line);border-radius:6px;padd
 .backup .pick{display:inline-block;cursor:pointer;font-size:14px;color:var(--teal);border:1px solid var(--line);border-radius:3px;padding:9px 14px}
 .backup .pick input{position:absolute;opacity:0;width:1px;height:1px}
 .backup .pick:focus-within{outline:2px solid var(--gold)}
+
+/* usual meals */
+.check{display:flex;align-items:center;gap:8px}.check input{width:auto}
+.chips{display:flex;flex-wrap:wrap;gap:8px}.chip{display:inline-flex}
+.chip button{background:transparent;color:var(--teal);border-color:var(--line);font-size:13px;padding:6px 10px}
+.chip button:first-child{border-radius:99px 0 0 99px}.chip button+button{border-radius:0 99px 99px 0;border-left:0}
