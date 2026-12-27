@@ -61,7 +61,7 @@ function render(){
  $('#hDue').innerHTML=open.length?open.slice(0,4).map(t=>row(esc(t.title),`${esc(modName(t.module))} · ${nice(t.due)}, ${due(t)}`)).join(''):empty('Nothing due. <a href="#honours">Add an assessment</a>.');
  $('#tasks').innerHTML=tasks.length?tasks.map(t=>row(esc(t.title),`${esc(t.type)} · ${esc(modName(t.module))} · ${nice(t.due)}, ${due(t)}${t.weight?` · ${esc(t.weight)}% weight`:''}`,(t.mark!==''&&t.mark!=null?`<b>${esc(t.mark)}%</b>`:'')+acts('tasks',t.id))).join(''):empty('Assignments, tests, exams and projects will line up here by date.');
  const ms=moduleStats(),marked=ms.filter(m=>m.avg!=null);
- $('#avg').innerHTML=(marked.length?`<div class="big">${(marked.reduce((a,m)=>a+m.avg,0)/marked.length).toFixed(1)}%</div><div class="small mute">Average across modules with marks</div>`:'')+(ms.length?ms.map(m=>row(esc(m.name),(m.avg==null?'No marks yet':`${m.avg.toFixed(1)}% so far${m.w?`, on ${m.w}% of the module`:''}`)+(m.target?` · target ${esc(m.target)}%`:'')+`<div class="bar"><i style="width:${Math.min(m.avg||0,100)}%;background:var(${m.avg!=null&&m.avg<num(m.target)?'--gold':'--sage'})"></i></div>`,acts('modules',m.id))).join(''):empty('Add your modules first, then classes and assessments.'));
+ $('#avg').innerHTML=(marked.length?`<div class="big">${(marked.reduce((a,m)=>a+m.avg,0)/marked.length).toFixed(1)}%</div><div class="small mute">Average across modules with marks</div>`:'')+(ms.length?ms.map(m=>row(esc(m.name),(m.avg==null?'No marks yet':`${m.avg.toFixed(1)}% so far${m.w?`, on ${m.w}% of the module`:''}`)+(m.target?` · target ${esc(m.target)}%`:'')+neededText(m)+`<div class="bar"><i style="width:${Math.min(m.avg||0,100)}%;background:var(${m.avg!=null&&m.avg<num(m.target)?'--gold':'--sage'})"></i></div>`,acts('modules',m.id))).join(''):empty('Add your modules first, then classes and assessments.'));
  $$('.mods').forEach(s=>{const v=s.value;s.innerHTML='<option value="">General</option>'+list('modules').map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('');s.value=v});
  const cls=list('classes').sort((a,b)=>a.day-b.day||a.time.localeCompare(b.time)),DN=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
  $('#timetable').innerHTML=cls.length?cls.map(c=>row(`${DN[num(c.day)]} ${esc(c.time)} · ${esc(modName(c.module))}`,esc(c.venue),acts('classes',c.id))).join(''):empty('Your weekly classes will show here.');
@@ -196,3 +196,17 @@ $('#importFile').onchange = async e => {
 };
 
 backupNote();
+
+// ----- Mark needed to reach a module's target -----
+function neededText(m) {
+  const target = num(m.target);
+  if (!target) return '';
+  const left = 100 - m.w;                        // weight still to be marked
+  const earned = m.w ? (m.avg * m.w) / 100 : 0;  // points already in the bag
+  if (m.w > 100) return '<br>Weights add up to more than 100%. Check your assessments.';
+  if (left === 0) return `<br><b>${earned >= target ? 'Target reached' : 'Target missed'}: final mark ${earned.toFixed(1)}%</b>`;
+  const need = ((target - earned) / left) * 100;
+  if (need <= 0) return '<br><b>Target secured</b>';
+  if (need > 100) return `<br><b>Target out of reach. Best possible: ${(earned + left).toFixed(1)}%</b>`;
+  return `<br><b>Need ${need.toFixed(1)}% on the remaining ${left}%</b>`;
+}
