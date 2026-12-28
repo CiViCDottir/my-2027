@@ -1,6 +1,6 @@
 // Loads the newest version when online, and the saved copy when offline
 const CACHE = 'my2027';
-const FILES = ['./', 'index.html', 'style.css', 'script.js', 'banner.jpg', 'manifest.json', 'icon-192.png'];
+const FILES = ['./', 'index.html', 'style.css', 'script.js', 'sync.js', 'banner.jpg', 'manifest.json', 'icon-192.png'];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))));
 

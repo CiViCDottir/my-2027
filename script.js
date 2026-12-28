@@ -13,11 +13,17 @@ function canWrite(n){if(mode==='local'||ready[n])return true;toast('Still loadin
 function write(n,id,val){
  if(!canWrite(n))return false;
  const old=S[n].get(id);val?S[n].set(id,val):S[n].delete(id);
- if(mode==='local'){try{localStorage.setItem('my2027',JSON.stringify(Object.fromEntries(NAMES.map(k=>[k,[...S[k]]]))))}catch{old?S[n].set(id,old):S[n].delete(id);toast('Browser storage is full. Try a smaller picture.');return false}}
+ if(mode==='local'){if(!saveLocal()){old?S[n].set(id,old):S[n].delete(id);toast('Browser storage is full. Try a smaller picture.');return false}noteChange(n+'~'+id)}
  render();
  if(db){const ref=db.collection(`data/users/${uid}/${n}/items`).doc(id);
   chains[n+id]=(chains[n+id]||Promise.resolve()).then(()=>val?ref.set(val):ref.delete()).catch(()=>toast('That did not save. Check your connection and try again.'))}
  return true}
+// ----- Saving, and remembering what still needs to be synced -----
+function saveLocal(){try{localStorage.setItem('my2027',JSON.stringify(Object.fromEntries(NAMES.map(k=>[k,[...S[k]]]))));return true}catch{return false}}
+function pendingChanges(){try{return JSON.parse(localStorage.getItem('my2027-pending')||'{}')}catch{return{}}}
+function savePending(p){try{localStorage.setItem('my2027-pending',JSON.stringify(p))}catch{}}
+function noteChange(key){const p=pendingChanges();p[key]=Date.now();savePending(p);dispatchEvent(new Event('my2027-change'))}
+function clearPending(key,time){const p=pendingChanges();if(p[key]===time){delete p[key];savePending(p)}}
 const acts=(n,id)=>`<button class="ghost" data-edit="${n}" data-id="${esc(id)}">Edit</button><button class="ghost" data-del="${n}" data-id="${esc(id)}">Delete</button>`;
 const empty=t=>`<p class="mute small">${t}</p>`;
 const row=(main,sub,extra='')=>`<div class="row"><div class="grow">${main}<div class="small mute">${sub}</div></div>${extra}</div>`;
@@ -195,6 +201,10 @@ $('#importFile').onchange = async e => {
     const next = NAMES.map(n => [n, new Map(data[n] || [])]);
     if (!confirm('Replace everything here with this backup?')) return;
     localStorage.setItem('my2027', JSON.stringify(Object.fromEntries(next.map(([n, m]) => [n, [...m]]))));
+    // so that syncing sends the backup to your account, including what it removes
+    const pending = pendingChanges(), now = Date.now();
+    next.forEach(([n, m]) => [...S[n].keys(), ...m.keys()].forEach(id => pending[`${n}~${id}`] = now));
+    savePending(pending);
     location.reload();
   } catch {
     toast('Could not import that file. Choose a My 2027 backup.');
